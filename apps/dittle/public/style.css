@@ -79,18 +79,21 @@ button.primary:hover { background: #3d1e17; }
 button.ghost { width: auto; background: transparent; border-color: transparent; color: var(--muted); }
 button.ghost:hover { background: rgba(0,0,0,.05); color: var(--ink); }
 
+/* segmented control (game-mode toggle) */
+.segmented { display: flex; gap: 6px; background: #f4f3f1; border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.segmented label { flex: 1; margin: 0; position: relative; cursor: pointer; }
+.segmented input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.segmented span {
+  display: block; text-align: center; padding: 9px 10px; border-radius: 9px;
+  font-size: 14px; font-weight: 600; color: var(--muted); transition: background .15s, color .15s, box-shadow .15s;
+}
+.segmented input:checked + span { background: var(--ink); color: #f0e8e4; box-shadow: var(--shadow-lg); }
+.segmented input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mode-desc { color: var(--muted); font-size: 13px; margin: 8px 2px 0; line-height: 1.5; min-height: 18px; }
+.rules-mode { color: var(--ink); font-weight: 600; font-size: 14px; margin: 12px 4px 2px; }
+
 .ai-opts { display: flex; justify-content: center; gap: 10px; color: var(--muted); font-size: 14px; margin: 6px 0 2px; }
 .ai-opts label { display: flex; align-items: center; gap: 8px; }
-
-/* Rules variant toggle (Clash captures vs pure race) */
-.rules-opt {
-  display: flex; align-items: flex-start; gap: 10px; margin: 4px 2px 14px;
-  cursor: pointer; color: var(--ink-soft); font-size: 14px;
-}
-.rules-opt input { width: auto; margin: 2px 0 0; flex: none; cursor: pointer; }
-.rules-opt b { color: var(--ink); }
-.rules-opt-text { line-height: 1.35; }
-.rules-opt-desc { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
 hr { border: none; border-top: 1px solid rgba(0,0,0,.08); margin: 18px 0; }
 .join-row { display: flex; gap: 8px; }
 .join-row input { text-transform: uppercase; letter-spacing: 4px; font-weight: 700; text-align: center; }
@@ -230,6 +233,7 @@ hr { border: none; border-top: 1px solid rgba(0,0,0,.08); margin: 18px 0; }
    oriented exactly as it would arrive. Clickable so they remain a reliable hit
    target even when a popped-up 3D die overlaps an empty well. Live in their own
    layer above the wells. */
+.ghost-layer {
   position: absolute; left: 28px; top: 28px; width: 748px; height: 748px;
   transform-style: preserve-3d; pointer-events: none;
 }

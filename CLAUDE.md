@@ -323,7 +323,17 @@ Pick whichever matches your backend framework. The port only matters inside Dock
 
 ## Working in This Repo
 
-1. **Start a worktree** before making any code changes — use the `/worktree-dev` skill to create an isolated git worktree for each development task. This prevents collisions with other agentic sessions working on the same repo.
+0. **Always branch from freshly-pulled remote `main`.** Before starting ANY task, sync
+   and cut a new branch from the remote tip — never start work on a stale local `main`
+   or an unrelated existing branch. This is the single most common cause of avoidable
+   merge conflicts.
+   ```bash
+   git fetch origin
+   git checkout -b <descriptive-branch-name> origin/main   # branch off the remote tip
+   # (or, if you must use an existing branch: git switch main && git pull --ff-only origin main)
+   ```
+   Do this at the very start of every task, before making any changes.
+1. **Start a worktree** before making any code changes — use the `/worktree-dev` skill to create an isolated git worktree for each development task (it, too, should be based on freshly-pulled `origin/main`). This prevents collisions with other agentic sessions working on the same repo.
 2. Navigate to the specific game directory under `apps/`
 3. Read that game's CLAUDE.md for local dev setup, test commands, and conventions
 4. Each game is independently buildable and testable from its own directory
