@@ -67,6 +67,10 @@ Single `ws` endpoint on the same HTTP server. Client → server messages (JSON, 
 `hint`, `rematch`. Server → client: `created`, `joined`, `state` (authoritative state
 plus that seat's `legalMoves` and `yourTurn`), `hint`, `error`, `opponentLeft`.
 
+The **variant** (`'traditional'` | `'clash'`) is chosen at room creation via
+`create.variant` and carried on `state.variant`, so `legalMoves`/`applyMove` apply the
+right rules automatically and the client reads it for the mode label and scoreboard.
+
 A **move** is a path: `{ from, tilt, jumps }` where `tilt` is a single tilt direction
 (`'N'|'S'|'E'|'W'`) or `null`, and `jumps` is an array of jump-hop directions (each hop
 leaps one die, and the chain may turn). This encodes all move kinds — a plain tilt
