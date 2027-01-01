@@ -34,6 +34,7 @@ export interface HistoryEvent {
 export interface CardView {
   word: string;
   found: boolean;
+  foundBy: Seat | null;
   missedBy: Seat[];
   myRole: Role;
   otherRole?: Role;

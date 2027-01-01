@@ -1057,12 +1057,20 @@ svg {
   color: #c0d4ab;
 }
 .resolved .card-top svg {
-  color: #e1edc7;
+  color: inherit;
 }
 .found-label {
-  color: #d2e3bc;
-  font-size: 5px;
-  letter-spacing: 0.8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--green-dark);
+  color: #fffef7;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1;
 }
 .word-card.key-agent {
   background: #c1d4a7;
@@ -1648,7 +1656,7 @@ svg {
     font-size: 11px;
   }
   .found-label {
-    font-size: 6px;
+    font-size: 8px;
   }
   .miss-mark {
     font-size: 7px;
@@ -2075,7 +2083,7 @@ svg {
     height: 14px;
   }
   .found-label {
-    font-size: 6px;
+    font-size: 8px;
   }
   .action-panel {
     padding: 20px;

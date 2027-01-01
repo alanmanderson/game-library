@@ -39,6 +39,12 @@ export function Rules() {
         mark applies only to the person who guessed it; the other player can still guess that word.
         A found agent is safe for both of you, regardless of the other key.
       </p>
+      <p>
+        Found agents have a checkmarked <strong>YOU</strong> or <strong>PARTNER</strong> badge,
+        showing who guessed them. In <strong>My secret key</strong>, every tile keeps its original
+        color and role icon, even after it is found. A checked tile is already safe, even if your
+        original key shows an assassin.
+      </p>
       <h3>When time runs out</h3>
       <p>
         Sudden death is one final chance. No new clues. Either player can guess, one word at a time.

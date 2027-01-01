@@ -131,6 +131,9 @@ test('two phones play a full mission, reconnect, and agree to replay', async ({ 
     await fox.getByRole('button', { name: 'Reveal keys' }).click();
     await fox.getByLabel('Revealed key').selectOption('other');
     await expect(fox.getByLabel('Revealed key')).toHaveValue('other');
+    await expect(fox.locator(`.word-card[data-index="${first.index}"]`)).toHaveClass(
+      new RegExp(`key-${otherKey[first.index].role}`),
+    );
     await fox.getByRole('button', { name: 'Play again' }).click();
     await expect(
       fox.getByRole('button', { name: 'Waiting for partner…', exact: true }),
@@ -161,6 +164,12 @@ test('bystanders belong to one player; assassins lose; phone layouts do not over
     await clue(owl);
     await guess(fox, target.index);
     await expect(fox.locator(`.word-card[data-index="${target.index}"]`)).toHaveClass(/resolved/);
+    await expect(fox.locator(`.word-card[data-index="${target.index}"] .found-label`)).toHaveText(
+      'YOU',
+    );
+    await expect(owl.locator(`.word-card[data-index="${target.index}"] .found-label`)).toHaveText(
+      'PARTNER',
+    );
     await fox.getByRole('button', { name: 'End turn' }).click();
 
     for (const page of [fox, owl]) {
@@ -200,6 +209,66 @@ test('bystanders belong to one player; assassins lose; phone layouts do not over
     await guess(owl, assassin.index);
     await expect(fox.getByText('A mission worth another try.', { exact: true })).toBeVisible();
     await expect(owl.getByText('A mission worth another try.', { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test('found tiles show the guesser and retain original private roles on both phones', async ({
+  browser,
+}) => {
+  const { fox, owl, errors, close } = await team(browser);
+  try {
+    await owl.emulateMedia({ reducedMotion: 'reduce' });
+    const foxKey = await key(fox);
+    const owlKey = await key(owl);
+    const originalColors = await owl
+      .locator('.word-card')
+      .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
+    const icons = { agent: 'fingerprint', bystander: 'user-round', assassin: 'skull' };
+    await clue(fox);
+    for (const role of ['agent', 'bystander', 'assassin'] as const) {
+      const target = foxKey.find((card, i) => card.role === 'agent' && owlKey[i].role === role)!;
+      await guess(owl, target.index);
+      const mine = owl.locator(`.word-card[data-index="${target.index}"]`);
+      const partners = fox.locator(`.word-card[data-index="${target.index}"]`);
+      await expect(mine.locator('.found-label')).toHaveText('YOU');
+      await expect(partners.locator('.found-label')).toHaveText('PARTNER');
+      await expect(mine).not.toHaveClass(/key-/);
+      await owl.getByRole('button', { name: 'My secret key', exact: true }).click();
+      await expect(mine).toHaveClass(new RegExp(`key-${role}`));
+      await expect(mine).toHaveAccessibleName(
+        `${target.word}, agent found by you, ${role} on your key`,
+      );
+      await expect(mine.locator(`.card-top .lucide-${icons[role]}`)).toBeVisible();
+      await expect(mine).toHaveCSS('background-color', originalColors[target.index]);
+      await expect(mine).toHaveAttribute('aria-disabled', 'true');
+      expect(
+        await mine
+          .locator('.card-bottom')
+          .evaluate((element) => element.scrollWidth <= element.clientWidth),
+      ).toBe(true);
+    }
+
+    await owl.getByRole('button', { name: 'End turn' }).click();
+    await clue(owl);
+    const reverseTarget = owlKey.find(
+      (card, i) => card.role === 'agent' && foxKey[i].role === 'assassin',
+    )!;
+    await guess(fox, reverseTarget.index);
+    await fox.reload();
+    await owl.reload();
+    await expect(
+      fox.locator(`.word-card[data-index="${reverseTarget.index}"] .found-label`),
+    ).toHaveText('YOU');
+    await expect(
+      owl.locator(`.word-card[data-index="${reverseTarget.index}"] .found-label`),
+    ).toHaveText('PARTNER');
+    await fox.getByRole('button', { name: 'My secret key', exact: true }).click();
+    await expect(
+      fox.locator(`.word-card[data-index="${reverseTarget.index}"]`),
+    ).toHaveAccessibleName(`${reverseTarget.word}, agent found by you, assassin on your key`);
     expect(errors).toEqual([]);
   } finally {
     await close();

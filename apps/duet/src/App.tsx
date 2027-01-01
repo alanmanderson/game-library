@@ -671,9 +671,10 @@ function Game({
                 <p>
                   <LockKeyhole size={14} />
                   <strong>
-                    {room.myAgentsRemaining} green {room.myAgentsRemaining === 1 ? 'word' : 'words'}
+                    {room.myAgentsRemaining} {room.myAgentsRemaining === 1 ? 'agent' : 'agents'}
                   </strong>{' '}
-                  for your partner to find. {isGiver ? '' : 'This is not the key for your guesses.'}
+                  left for your partner to find.{' '}
+                  {isGiver ? '' : 'This is not the key for your guesses.'}
                 </p>
               )}
               <div className="key-legend">
@@ -696,12 +697,18 @@ function Game({
               const closed = card.missedBy.length === 2;
               const picked = selection?.index === index;
               const available = canGuess && !card.found && !blockedForMe;
-              const keyRole = keyView && !card.found && !closed ? role : '';
-              const cardLabel = `${card.word}${card.found ? ', agent found' : closed ? ', bystander for both' : blockedForMe ? ', your earlier bystander' : ''}${keyRole ? `, ${role} on ${otherKey && ended ? 'partner' : 'your'} key` : ''}`;
+              const keyRole = keyView ? role : '';
+              const finder =
+                card.foundBy === room.me
+                  ? 'you'
+                  : card.foundBy === partnerOf(room.me)
+                    ? 'partner'
+                    : null;
+              const cardLabel = `${card.word}${card.found ? `, agent found${finder ? ` by ${finder}` : ''}` : closed ? ', bystander for both' : blockedForMe ? ', your earlier bystander' : ''}${keyRole ? `, ${role} on ${otherKey && ended ? 'partner' : 'your'} key` : ''}`;
               return (
                 <button
                   key={card.word}
-                  className={`word-card ${card.found ? 'resolved' : ''} ${closed ? 'closed' : ''} ${keyRole ? `key-${keyRole}` : ''} ${picked ? 'picked' : ''} ${blockedForMe && !card.found && !keyView ? 'missed' : ''}`}
+                  className={`word-card ${card.found ? 'resolved' : ''} ${closed && !keyView ? 'closed' : ''} ${keyRole ? `key-${keyRole}` : ''} ${picked ? 'picked' : ''} ${blockedForMe && !card.found && !keyView ? 'missed' : ''}`}
                   aria-label={cardLabel}
                   aria-disabled={!available}
                   aria-pressed={picked}
@@ -713,16 +720,16 @@ function Game({
                 >
                   <span className="card-top">
                     <span>{String(index + 1).padStart(2, '0')}</span>
-                    {card.found ? (
-                      <CheckCheck size={14} />
-                    ) : closed ? (
-                      <X size={14} />
-                    ) : keyRole === 'agent' ? (
+                    {keyRole === 'agent' ? (
                       <Fingerprint size={14} />
                     ) : keyRole === 'assassin' ? (
                       <Skull size={14} />
                     ) : keyRole === 'bystander' ? (
                       <UserRound size={14} />
+                    ) : card.found ? (
+                      <CheckCheck size={14} />
+                    ) : closed ? (
+                      <X size={14} />
                     ) : (
                       <span className="card-tick" />
                     )}
@@ -730,7 +737,10 @@ function Game({
                   <strong className={card.word.length > 8 ? 'long-word' : ''}>{card.word}</strong>
                   <span className="card-bottom">
                     {card.found ? (
-                      <span className="found-label">CONTACTED</span>
+                      <span className="found-label">
+                        <CheckCheck size={8} aria-hidden="true" />
+                        {finder ? finder.toUpperCase() : 'FOUND'}
+                      </span>
                     ) : card.missedBy.length ? (
                       <span className="miss-mark">
                         {blockedForMe ? 'YOU' : 'PARTNER'}
@@ -749,7 +759,9 @@ function Game({
               {keyView ? (
                 <>
                   <LockKeyhole size={13} />{' '}
-                  {ended ? 'Both keys are declassified.' : 'Your partner cannot see these colors.'}
+                  {ended
+                    ? 'Original key colors. Checkmarks show who found each agent.'
+                    : 'Your original key colors. Checkmarks show who found each agent.'}
                 </>
               ) : (
                 <>

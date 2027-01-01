@@ -39,6 +39,9 @@ if Playwright reports that Chromium is missing.
   unlimited, including guesses based on earlier clues. Zero clues are supported.
 - Tap a word and confirm. Green agents are found for both players; bystander marks
   apply only to the person who guessed. An assassin immediately ends the game.
+- Found agents show a checkmarked **YOU** or **PARTNER** badge. Your secret key
+  keeps each tile's original agent, bystander, or assassin color and icon after
+  it is found. Attribution is recovered from saved history for existing rooms too.
 - Use the **Aa** button for larger, three-column cards on small phones. The
   standard field/key layout is five by five, and card order stays the same.
 - Normal turns use one timer token. After the final token, sudden death allows

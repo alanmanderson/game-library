@@ -68,6 +68,45 @@ describe('two-sided key and private state', () => {
     expect(JSON.stringify(view)).not.toContain('secret');
     expect(view.myAgentsRemaining).toBe(9);
   });
+
+  it.each([0, 1] as const)(
+    'identifies seat %i as the finder without losing either private role',
+    (guesser) => {
+      let room = game();
+      room.giver = other(guesser);
+      room = clue(room);
+      for (const originalRole of ['agent', 'bystander', 'assassin'] as const) {
+        const index = find(room, other(guesser), 'agent', originalRole);
+        room = act(room, guesser, { type: 'guess', index });
+        const mine = roomView(room, guesser, [true, true]).cards[index];
+        const partner = roomView(room, other(guesser), [true, true]).cards[index];
+        expect(mine).toMatchObject({ found: true, foundBy: guesser, myRole: originalRole });
+        expect(partner).toMatchObject({ found: true, foundBy: guesser, myRole: 'agent' });
+        expect(mine).not.toHaveProperty('otherRole');
+        expect(partner).not.toHaveProperty('otherRole');
+      }
+    },
+  );
+
+  it('recovers the successful finder from saved history rather than an earlier bystander guess', () => {
+    let room = clue(game());
+    const index = find(room, 0, 'bystander', 'agent');
+    room = act(room, 1, { type: 'guess', index });
+    expect(roomView(room, 0, [true, true]).cards[index]).toMatchObject({
+      found: false,
+      foundBy: null,
+      missedBy: [1],
+    });
+    room = act(clue(room), 0, { type: 'guess', index });
+    const savedRoom = JSON.parse(JSON.stringify(room)) as Room;
+    expect(roomView(savedRoom, 0, [true, true]).cards[index]).toMatchObject({
+      found: true,
+      foundBy: 0,
+      missedBy: [1],
+      myRole: 'bystander',
+    });
+    expect(roomView(savedRoom, 1, [true, true]).cards[index].foundBy).toBe(0);
+  });
 });
 
 describe('clues, guesses, and role changes', () => {

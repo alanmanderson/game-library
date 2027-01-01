@@ -390,6 +390,11 @@ export function roomView(room: Room, seat: Seat, online: [boolean, boolean]): Ro
     giver: room.giver,
     cards: room.cards.map((card, i) => ({
       ...card,
+      // The persisted log also provides attribution for rooms created before this field existed.
+      foundBy: card.found
+        ? (room.history.find((event) => event.type === 'agent' && event.word === card.word)?.seat ??
+          null)
+        : null,
       myRole: room.keys[seat][i],
       ...(isFinished ? { otherRole: room.keys[other(seat)][i] } : {}),
     })),
