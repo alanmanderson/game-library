@@ -31,6 +31,8 @@ import { PRESETS, type RoomView, type GameAction, type Seat, type Settings } fro
 import { useRoom } from './useRoom';
 import { Modal } from './Modal';
 import { Rules } from './Rules';
+import { CampaignSetup, CityMissions } from './Missions';
+import { MISSIONS, missionById, missionSettings } from '../shared/missions';
 
 type Act = (action: GameAction) => Promise<boolean>;
 const partnerOf = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
@@ -39,6 +41,7 @@ const missionNames = {
   relaxed: 'Relaxed',
   challenge: 'Challenge',
   custom: 'Custom',
+  mission: 'City mission',
 };
 
 function Brand({ small = false }: { small?: boolean }) {
@@ -325,38 +328,60 @@ function Lobby({ room, act, disabled }: { room: RoomView; act: Act; disabled: bo
             <Flag size={20} />
           </div>
           {!creator && <p className="muted">Your partner is choosing the mission.</p>}
-          <div className="mission-options">
-            {(['relaxed', 'standard', 'challenge', 'custom'] as const).map((difficulty) => {
-              const preset =
-                difficulty === 'custom' ? { ...settings, difficulty } : PRESETS[difficulty];
-              const description = {
-                relaxed: 'A little room to warm up',
-                standard: 'The classic Duet mission',
-                challenge: 'Fewer turns. Sharper clues.',
-                custom: 'Set your own turn budget',
-              }[difficulty];
-              return (
-                <button
-                  key={difficulty}
-                  className={`mission-option ${settings.difficulty === difficulty ? 'selected' : ''}`}
-                  disabled={!creator || disabled}
-                  aria-pressed={settings.difficulty === difficulty}
-                  onClick={() => update(preset)}
-                >
-                  <span className="radio-ring">
-                    {settings.difficulty === difficulty && <span />}
-                  </span>
-                  <span>
-                    <strong>{missionNames[difficulty]}</strong>
-                    <small>{description}</small>
-                  </span>
-                  <span className="mission-turns">
-                    {difficulty === 'custom' ? 'YOU PICK' : `${PRESETS[difficulty].turns} TURNS`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <CampaignSetup
+            key={room.campaign?.code ?? 'quick'}
+            room={room}
+            act={act}
+            disabled={disabled}
+          />
+          {!room.campaign && (
+            <div className="mission-options">
+              {(['relaxed', 'standard', 'challenge', 'mission', 'custom'] as const).map(
+                (difficulty) => {
+                  const preset =
+                    difficulty === 'custom'
+                      ? { ...settings, difficulty }
+                      : difficulty === 'mission'
+                        ? missionSettings(MISSIONS[0])
+                        : PRESETS[difficulty];
+                  const description = {
+                    relaxed: 'A little room to warm up',
+                    standard: 'The classic Duet mission',
+                    challenge: 'Fewer turns. Sharper clues.',
+                    custom: 'Set your own turn budget',
+                    mission: 'Choose an official city budget',
+                  }[difficulty];
+                  return (
+                    <button
+                      key={difficulty}
+                      className={`mission-option ${settings.difficulty === difficulty ? 'selected' : ''}`}
+                      disabled={!creator || disabled}
+                      aria-pressed={settings.difficulty === difficulty}
+                      onClick={() => update(preset)}
+                    >
+                      <span className="radio-ring">
+                        {settings.difficulty === difficulty && <span />}
+                      </span>
+                      <span>
+                        <strong>{missionNames[difficulty]}</strong>
+                        <small>{description}</small>
+                      </span>
+                      <span className="mission-turns">
+                        {difficulty === 'custom'
+                          ? 'YOU PICK'
+                          : difficulty === 'mission'
+                            ? 'CITIES'
+                            : `${PRESETS[difficulty].turns} TURNS`}
+                      </span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          )}
+          {settings.difficulty === 'mission' && (
+            <CityMissions room={room} act={act} disabled={disabled} />
+          )}
           {settings.difficulty === 'custom' && (
             <div className="custom-settings">
               <label>
@@ -456,7 +481,13 @@ function Game({
     !room.partnerFinished &&
     (room.phase === 'sudden-death' || (room.phase === 'guess' && !isGiver));
   const tokens = room.timers.safe + room.timers.bystander;
+  const missionTitle =
+    missionById(room.settings.missionId)?.name ?? missionNames[room.settings.difficulty];
   const selection = selected?.revision === room.revision ? selected : null;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   useEffect(() => {
     if (`${room.phase}:${isGiver}` !== lastPhase.current) {
@@ -503,7 +534,7 @@ function Game({
   return (
     <main className="game-layout">
       <div className="game-main">
-        <section className="mission-status" aria-label="Mission progress">
+        <section className="mission-status compact-status" aria-label="Mission progress">
           <div>
             <Fingerprint size={21} />
             <span>
@@ -524,18 +555,16 @@ function Game({
               <span>{room.suddenDeath ? 'SUDDEN DEATH' : 'REMAINING'}</span>
             </span>
           </div>
-          <div className="mission-label">
-            <span className="eyebrow">{missionNames[room.settings.difficulty]}</span>
-            <span>{ended ? 'Mission complete' : 'Mission in progress'}</span>
+          <div className="bystander-budget">
+            <UserRound size={18} />
+            <span>
+              <strong>{room.timers.bystander}</strong>
+              <span>BYSTANDER TOKENS</span>
+            </span>
           </div>
         </section>
-        <div className="progress-track" aria-hidden="true">
-          {Array.from({ length: 15 }, (_, i) => (
-            <span className={i < room.agentsFound ? 'found' : ''} key={i} />
-          ))}
-        </div>
         <section
-          className={`turn-banner ${room.phase === 'sudden-death' || room.phase === 'lost' ? 'danger' : ''} ${room.phase === 'won' ? 'victory' : ''}`}
+          className={`turn-banner ${ended ? '' : 'compact-turn'} ${room.phase === 'sudden-death' || room.phase === 'lost' ? 'danger' : ''} ${room.phase === 'won' ? 'victory' : ''}`}
         >
           <div className="turn-symbol">
             {ended ? (
@@ -558,12 +587,34 @@ function Game({
                 ? 'MISSION DEBRIEF'
                 : room.phase === 'sudden-death'
                   ? 'SUDDEN DEATH'
-                  : `TURN ${room.round} · ${isGiver ? 'YOU GIVE THE CLUE' : 'YOU GUESS'}`}
+                  : `${missionTitle} · TURN ${room.round} · ${isGiver ? 'YOU GIVE THE CLUE' : 'YOU GUESS'}`}
             </span>
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
+            {room.phase === 'guess' && room.clue ? (
+              <div className="current-clue inline-clue" aria-label="Current clue">
+                <strong>{room.clue.word}</strong>
+                <span className="clue-count">{room.clue.count}</span>
+              </div>
+            ) : (
+              <h1>
+                {ended
+                  ? title
+                  : room.phase === 'sudden-death'
+                    ? 'No new clues. Any mistake ends the mission.'
+                    : isGiver
+                      ? 'Find a connection. Give a clue.'
+                      : `${partner.name} is finding a clue.`}
+              </h1>
+            )}
+            {ended && <p>{subtitle}</p>}
           </div>
         </section>
+        {!ended && !room.suddenDeath && room.timers.bystander === 0 && (
+          <p className="budget-warning" role="status">
+            {tokens === 1
+              ? 'No bystander tokens: one more mistake ends the mission.'
+              : 'No bystander tokens: a bystander now costs 2 time tokens.'}
+          </p>
+        )}
         {!ended && !partner.online && (
           <div className="notice">
             <WifiOff size={17} />
@@ -603,6 +654,11 @@ function Game({
             <div>
               <strong>{room.agentsFound} agents found together.</strong>
               <p>Both keys are now available to explore. Ready for a fresh set of words?</p>
+              {room.phase === 'won' && room.campaign && (
+                <p className="campaign-result">
+                  {missionTitle} completed. Campaign progress saved; choose your next city together.
+                </p>
+              )}
             </div>
             <button
               className="primary-button"
@@ -622,6 +678,7 @@ function Game({
           <div className="board-toolbar">
             <div className="segmented board-tabs">
               <button
+                aria-label="Field board"
                 className={!keyView ? 'active' : ''}
                 onClick={() => {
                   setKeyView(false);
@@ -629,9 +686,10 @@ function Game({
                 }}
                 aria-pressed={!keyView}
               >
-                <span>Field board</span>
+                <span>Board</span>
               </button>
               <button
+                aria-label={ended ? 'Reveal keys' : 'My secret key'}
                 className={keyView ? 'active' : ''}
                 onClick={() => {
                   setKeyView(true);
@@ -640,9 +698,16 @@ function Game({
                 aria-pressed={keyView}
               >
                 <LockKeyhole size={14} />
-                <span>{ended ? 'Reveal keys' : 'My secret key'}</span>
+                <span>{ended ? 'Reveal keys' : 'My key'}</span>
               </button>
             </div>
+            <button
+              className="icon-button"
+              aria-label="Previous clues"
+              onClick={() => setShowHistory(true)}
+            >
+              <History size={19} />
+            </button>
             <button
               className="word-size-button"
               aria-label="Larger words"
@@ -654,7 +719,7 @@ function Game({
             </button>
           </div>
           {keyView && (
-            <div className="key-explanation">
+            <div className="key-summary">
               {ended ? (
                 <label>
                   Showing
@@ -670,24 +735,10 @@ function Game({
               ) : (
                 <p>
                   <LockKeyhole size={14} />
-                  <strong>
-                    {room.myAgentsRemaining} {room.myAgentsRemaining === 1 ? 'agent' : 'agents'}
-                  </strong>{' '}
-                  left for your partner to find.{' '}
-                  {isGiver ? '' : 'This is not the key for your guesses.'}
+                  <strong>Private key</strong> · {room.myAgentsRemaining} left for your partner.
+                  {!isGiver && <span>Not the key for your guesses.</span>}
                 </p>
               )}
-              <div className="key-legend">
-                <span>
-                  <Fingerprint size={13} /> Agent
-                </span>
-                <span>
-                  <UserRound size={13} /> Bystander
-                </span>
-                <span>
-                  <Skull size={13} /> Assassin
-                </span>
-              </div>
             </div>
           )}
           <div className={`word-grid ${largeWords ? 'large-words' : ''}`}>
@@ -754,28 +805,6 @@ function Game({
               );
             })}
           </div>
-          <div className="board-footnote">
-            <span>
-              {keyView ? (
-                <>
-                  <LockKeyhole size={13} />{' '}
-                  {ended
-                    ? 'Original key colors. Checkmarks show who found each agent.'
-                    : 'Your original key colors. Checkmarks show who found each agent.'}
-                </>
-              ) : (
-                <>
-                  <Fingerprint size={13} />{' '}
-                  {canGuess
-                    ? 'Tap a word, then confirm to make contact.'
-                    : 'Found agents are shared by both players.'}
-                </>
-              )}
-            </span>
-            <button className="text-button mobile-log" onClick={() => setShowHistory(true)}>
-              <History size={15} /> Log
-            </button>
-          </div>
         </section>
         {!ended && (
           <section className="action-panel" aria-label="Turn actions">
@@ -789,11 +818,6 @@ function Game({
             )}
             {room.phase === 'clue' && isGiver ? (
               <>
-                <div className="action-heading">
-                  <Radio size={18} />
-                  <strong>Send your clue</strong>
-                  <span>ONE WORD + A NUMBER</span>
-                </div>
                 <form className="clue-form" onSubmit={(event) => void sendClue(event)}>
                   <label className="clue-word">
                     <span className="sr-only">Clue word</span>
@@ -832,28 +856,9 @@ function Game({
                     <span>Send clue</span>
                   </button>
                 </form>
-                <div className="action-hint">
-                  <span>Only meaning-based clues. No visible board words or their forms.</span>
-                  <button
-                    className="text-button"
-                    onClick={() => setPassing(true)}
-                    disabled={disabled}
-                  >
-                    Pass clues
-                  </button>
-                </div>
               </>
             ) : room.phase === 'guess' && room.clue ? (
               <>
-                <div className="current-clue">
-                  <span className="eyebrow">
-                    {isGiver ? 'YOUR SIGNAL' : `${partner.name.toUpperCase()}’S SIGNAL`}
-                  </span>
-                  <div>
-                    <strong>{room.clue.word}</strong>
-                    <span className="clue-count">{room.clue.count}</span>
-                  </div>
-                </div>
                 {!isGiver && (
                   <div className="guess-actions">
                     <p>
@@ -909,6 +914,45 @@ function Game({
             )}
           </section>
         )}
+        <details className="game-details">
+          <summary>{missionTitle} · Mission details and key legend</summary>
+          <p>{subtitle}</p>
+          <p>
+            {missionTitle} · {room.settings.turns} time tokens · {room.settings.bystanders} starting
+            bystander tokens. Without a bystander token, a bystander costs two time tokens.
+          </p>
+          {room.campaign && (
+            <p>
+              Campaign code: <strong>{room.campaign.code}</strong> ·{' '}
+              {room.campaign.completed.length} cities completed.
+            </p>
+          )}
+          <div className="key-legend">
+            <span>
+              <Fingerprint size={14} /> Agent
+            </span>
+            <span>
+              <UserRound size={14} /> Bystander
+            </span>
+            <span>
+              <Skull size={14} /> Assassin
+            </span>
+          </div>
+          <p>
+            Your private key keeps its original colors. Checkmarks show who found each agent. Found
+            agents are safe for both players. Tap a word on the field board, then confirm.
+          </p>
+          {room.phase === 'clue' && isGiver && (
+            <>
+              <p>
+                Give one meaning-based word and a number. No visible board words or their forms.
+              </p>
+              <button className="text-button" onClick={() => setPassing(true)} disabled={disabled}>
+                Pass clues
+              </button>
+            </>
+          )}
+        </details>
       </div>
       <aside className="game-sidebar">
         <section className="panel partner-card">
@@ -1077,7 +1121,7 @@ export function App() {
   return (
     <>
       {room ? (
-        <div className="app-shell">
+        <div className={`app-shell ${room.phase === 'lobby' ? '' : 'playing'}`}>
           <header className="app-header">
             <Brand small />
             <div className="header-actions">

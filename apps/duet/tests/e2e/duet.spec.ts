@@ -1,6 +1,9 @@
 import { test, expect, type Page, type Browser } from '@playwright/test';
 
-async function team(browser: Browser, sudden = false) {
+async function team(
+  browser: Browser,
+  options: { turns?: number; bystanders?: number; campaign?: boolean; city?: string } = {},
+) {
   const a = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const b = await browser.newContext({ viewport: { width: 320, height: 740 } });
   const fox = await a.newPage();
@@ -21,10 +24,36 @@ async function team(browser: Browser, sudden = false) {
   await owl.getByLabel('Your name').fill('Owl');
   await owl.getByRole('button', { name: 'Join your partner' }).click();
   await expect(fox.getByText('Your team is ready.')).toBeVisible();
-  if (sudden) {
+  if (options.turns !== undefined) {
     await fox.getByRole('button', { name: 'Custom Set your own turn budget' }).click();
-    await fox.getByRole('combobox', { name: 'Turns', exact: true }).selectOption('1');
-    await expect(owl.getByRole('combobox', { name: 'Turns', exact: true })).toHaveValue('1');
+    await fox
+      .getByRole('combobox', { name: 'Turns', exact: true })
+      .selectOption(String(options.turns));
+    await expect(owl.getByRole('combobox', { name: 'Turns', exact: true })).toHaveValue(
+      String(options.turns),
+    );
+    if (options.bystanders !== undefined) {
+      await fox
+        .getByRole('combobox', { name: 'Bystander tokens', exact: true })
+        .selectOption(String(options.bystanders));
+      await expect(
+        owl.getByRole('combobox', { name: 'Bystander tokens', exact: true }),
+      ).toHaveValue(String(options.bystanders));
+    }
+  }
+  if (options.city) {
+    await fox.getByRole('button', { name: 'City mission Choose an official city budget' }).click();
+    await fox.getByLabel('City mission', { exact: true }).selectOption(options.city);
+    await expect(owl.getByLabel('City mission', { exact: true })).toHaveValue(options.city);
+  }
+  let campaignCode: string | null = null;
+  if (options.campaign) {
+    await fox.getByText('Play a mission campaign', { exact: true }).click();
+    await fox.getByRole('button', { name: 'Start a campaign', exact: true }).click();
+    await expect(fox.getByLabel('Save your campaign code')).toBeVisible();
+    campaignCode = await fox.getByLabel('Save your campaign code').inputValue();
+    await expect(owl.getByLabel('Save your campaign code')).toHaveValue(campaignCode);
+    await expect(fox.locator('#city-mission option[value="cairo"]')).toBeDisabled();
   }
   await fox.getByRole('button', { name: 'Start the mission' }).click();
   await expect(fox.locator('.word-card')).toHaveCount(25);
@@ -33,6 +62,7 @@ async function team(browser: Browser, sudden = false) {
     fox,
     owl,
     code,
+    campaignCode,
     errors,
     close: async () => {
       await a.close();
@@ -72,8 +102,10 @@ async function guess(page: Page, index: number) {
   await expect(page.getByRole('dialog')).not.toBeVisible();
 }
 
-test('two phones play a full mission, reconnect, and agree to replay', async ({ browser }) => {
-  const { fox, owl, code, errors, close } = await team(browser);
+test('two phones complete a campaign city, reconnect, replay, and resume in a new room', async ({
+  browser,
+}) => {
+  const { fox, owl, code, campaignCode, errors, close } = await team(browser, { campaign: true });
   try {
     const firstKey = await key(fox);
     expect(firstKey.filter((card) => card.role === 'agent')).toHaveLength(9);
@@ -128,6 +160,8 @@ test('two phones play a full mission, reconnect, and agree to replay', async ({ 
     }
     await expect(fox.getByText('Mission accomplished.', { exact: true })).toBeVisible();
     await expect(owl.getByText('Mission accomplished.', { exact: true })).toBeVisible();
+    await expect(fox.locator('.campaign-result')).toContainText('Prague completed');
+    await expect(owl.locator('.campaign-result')).toContainText('progress saved');
     await fox.getByRole('button', { name: 'Reveal keys' }).click();
     await fox.getByLabel('Revealed key').selectOption('other');
     await expect(fox.getByLabel('Revealed key')).toHaveValue('other');
@@ -141,6 +175,24 @@ test('two phones play a full mission, reconnect, and agree to replay', async ({ 
     await owl.getByRole('button', { name: 'Accept next mission' }).click();
     await expect(fox.getByText('Your team is ready.')).toBeVisible();
     await expect(owl.getByText('Your team is ready.')).toBeVisible();
+    await expect(fox.locator('#city-mission option[value="cairo"]')).toBeEnabled();
+    await fox.getByLabel('City mission', { exact: true }).selectOption('cairo');
+    await expect(owl.getByLabel('City mission', { exact: true })).toHaveValue('cairo');
+    const fresh = await browser.newContext({ viewport: { width: 375, height: 667 } });
+    try {
+      const returning = await fresh.newPage();
+      await returning.goto('/');
+      await returning.getByLabel('Your name').fill('Returning Fox');
+      await returning.getByRole('button', { name: 'Create a private room' }).click();
+      await returning.getByText('Play a mission campaign', { exact: true }).click();
+      await returning.getByLabel('Saved campaign code', { exact: true }).fill(campaignCode!);
+      await returning.getByRole('button', { name: 'Resume campaign', exact: true }).click();
+      await expect(returning.getByLabel('Save your campaign code')).toHaveValue(campaignCode!);
+      await expect(returning.locator('.campaign-card')).toContainText('1 /');
+      await expect(returning.locator('#city-mission option[value="cairo"]')).toBeEnabled();
+    } finally {
+      await fresh.close();
+    }
     expect(errors).toEqual([]);
   } finally {
     await close();
@@ -295,7 +347,7 @@ test('small-phone help is keyboard accessible and the landing page works without
 });
 
 test('sudden death never asks a completed guesser for more clues', async ({ browser }) => {
-  const { fox, owl, errors, close } = await team(browser, true);
+  const { fox, owl, errors, close } = await team(browser, { turns: 1 });
   try {
     const targets = (await key(fox)).filter((card) => card.role === 'agent');
     const otherTargets = await key(owl);
@@ -316,6 +368,56 @@ test('sudden death never asks a completed guesser for more clues', async ({ brow
       await guess(fox, target.index);
     }
     await expect(fox.getByText('Mission accomplished.', { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test('board-first layout keeps the complete board, clue and budgets on a small phone', async ({
+  browser,
+}) => {
+  const { fox, owl, errors, close } = await team(browser, { city: 'cairo' });
+  try {
+    for (const page of [fox, owl]) {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 0);
+      });
+      const board = await page.locator('.word-grid').boundingBox();
+      expect(board!.y).toBeLessThan(235);
+      expect(board!.y + board!.height).toBeLessThanOrEqual(667);
+      await expect(page.locator('.bystander-budget')).toContainText('5');
+      await expect(page.locator('.bystander-budget')).toBeInViewport();
+    }
+    const form = await fox.locator('.clue-form').boundingBox();
+    expect(form!.y + form!.height).toBeLessThanOrEqual(667);
+    await clue(fox);
+    await owl.evaluate(() => window.scrollTo(0, 0));
+    const signal = await owl.locator('.current-clue').boundingBox();
+    const board = await owl.locator('.word-grid').boundingBox();
+    expect(signal!.y + signal!.height).toBeLessThan(board!.y);
+    expect(board!.y + board!.height).toBeLessThanOrEqual(667);
+    await owl.getByRole('button', { name: 'Previous clues', exact: true }).click();
+    await expect(owl.getByRole('dialog')).toContainText('Together');
+    await owl.keyboard.press('Escape');
+    await expect(owl.getByRole('button', { name: 'Previous clues', exact: true })).toBeFocused();
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test('mobile budgets explain the extra bystander cost and last-token risk', async ({ browser }) => {
+  const { fox, owl, errors, close } = await team(browser, { turns: 3, bystanders: 0 });
+  try {
+    await expect(owl.locator('.budget-warning')).toContainText('costs 2 time tokens');
+    const target = (await key(fox)).find((card) => card.role === 'bystander')!;
+    await clue(fox);
+    await guess(owl, target.index);
+    await expect(fox.locator('.budget-warning')).toContainText('one more mistake ends');
+    await expect(owl.locator('.budget-warning')).toContainText('one more mistake ends');
     expect(errors).toEqual([]);
   } finally {
     await close();

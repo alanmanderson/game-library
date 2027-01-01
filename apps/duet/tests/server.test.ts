@@ -12,6 +12,7 @@ import type {
   Reply,
   RoomView,
   ServerToClientEvents,
+  GameAction,
 } from '../shared/types';
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -59,7 +60,90 @@ function assertOk<T>(reply: Reply<T>): T {
   return reply.data;
 }
 
+function action(client: Client, code: string, action: GameAction) {
+  return new Promise<Reply>((resolve) =>
+    client.emit('action', { revision: app.store.get(code)!.revision, action }, resolve),
+  );
+}
+
 describe('authoritative multiplayer rooms', () => {
+  it('shares campaign progress, rejects locked cities, and resumes a win in a new room', async () => {
+    const a = await connected();
+    const owner = assertOk(await create(a));
+    const code = owner.credentials.code;
+    const b = await connected();
+    assertOk(await joinRoom(b, code));
+    const campaignState = new Promise<RoomView>((resolve) => b.once('state', resolve));
+    assertOk(await action(a, code, { type: 'campaign', operation: 'create' }));
+    const shared = await campaignState;
+    expect(shared.campaign?.completed).toEqual([]);
+    const campaignCode = shared.campaign!.code;
+    expect(campaignCode).toHaveLength(8);
+    expect(await action(b, code, { type: 'campaign', operation: 'create' })).toMatchObject({
+      ok: false,
+    });
+    expect(app.store.campaignCount()).toBe(1);
+    expect(
+      await action(a, code, {
+        type: 'settings',
+        settings: {
+          difficulty: 'mission',
+          missionId: 'cairo',
+          turns: 9,
+          bystanders: 5,
+        },
+      }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await action(a, code, { type: 'campaign', operation: 'join', code: 'ZZZZZZZZ' }),
+    ).toMatchObject({ ok: false });
+    expect(app.store.get(code)?.campaignCode).toBe(campaignCode);
+    assertOk(await action(a, code, { type: 'start', firstGiver: 0 }));
+    const fixture = app.store.get(code)!;
+    const last = fixture.keys[0].findIndex((role) => role === 'agent');
+    fixture.cards.forEach((card, index) => {
+      card.found =
+        index !== last &&
+        (fixture.keys[0][index] === 'agent' || fixture.keys[1][index] === 'agent');
+    });
+    app.store.save(fixture);
+    assertOk(await action(a, code, { type: 'clue', word: 'Together', count: 1 }));
+    const wonState = new Promise<RoomView>((resolve) => {
+      const onState = (state: RoomView) => {
+        if (state.phase !== 'won') return;
+        b.off('state', onState);
+        resolve(state);
+      };
+      b.on('state', onState);
+    });
+    assertOk(await action(b, code, { type: 'guess', index: last }));
+    expect((await wonState).campaign?.completed).toEqual(['prague']);
+    const fresh = await connected();
+    const freshRoom = assertOk(await create(fresh));
+    assertOk(
+      await action(fresh, freshRoom.credentials.code, {
+        type: 'campaign',
+        operation: 'join',
+        code: campaignCode.toLowerCase(),
+      }),
+    );
+    assertOk(
+      await action(fresh, freshRoom.credentials.code, {
+        type: 'settings',
+        settings: {
+          difficulty: 'mission',
+          missionId: 'cairo',
+          turns: 11,
+          bystanders: 11,
+        },
+      }),
+    );
+    expect(app.store.get(freshRoom.credentials.code)?.settings).toMatchObject({
+      turns: 9,
+      bystanders: 5,
+    });
+  });
+
   it('joins two private seats, rejects a third, and restores the original seat', async () => {
     const a = await connected();
     const owner = assertOk(await create(a));

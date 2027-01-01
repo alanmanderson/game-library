@@ -9,7 +9,9 @@ import {
   type HistoryEvent,
   type GameAction,
   type RoomView,
+  type Campaign,
 } from '../shared/types.js';
+import { MISSIONS, missionById, missionSettings, unlockedMissions } from '../shared/missions.js';
 import { WORDS } from './words.js';
 
 interface Card {
@@ -23,6 +25,7 @@ export interface Room {
   updatedAt: number;
   players: [{ name: string; tokenHash: string }, { name: string; tokenHash: string } | null];
   settings: Settings;
+  campaignCode?: string;
   phase: Phase;
   revision: number;
   round: number;
@@ -163,9 +166,14 @@ function nextTurn(room: Room) {
 export function validateSettings(value: Settings): Settings {
   requireRule(value && typeof value === 'object', 'Choose a mission.');
   requireRule(
-    ['standard', 'relaxed', 'challenge', 'custom'].includes(value.difficulty),
+    ['standard', 'relaxed', 'challenge', 'custom', 'mission'].includes(value.difficulty),
     'Choose a valid mission.',
   );
+  if (value.difficulty === 'mission') {
+    const mission = missionById(value.missionId);
+    requireRule(mission, 'Choose a city mission.');
+    return missionSettings(mission);
+  }
   if (value.difficulty !== 'custom') return { ...PRESETS[value.difficulty] };
   requireRule(
     Number.isInteger(value.turns) && value.turns >= 1 && value.turns <= 11,
@@ -203,7 +211,23 @@ function start(room: Room, firstGiver: Seat) {
   record(room, { type: 'start', text: 'Mission started. Find 15 agents together.' });
 }
 
-export function applyAction(room: Room, seat: Seat, action: GameAction, revision: number): Room {
+function checkCampaignMission(room: Room, campaign: Campaign | null) {
+  if (!room.campaignCode) return;
+  requireRule(campaign?.code === room.campaignCode, 'Resume your campaign before starting.');
+  requireRule(
+    room.settings.difficulty === 'mission' &&
+      unlockedMissions(campaign.completed).has(room.settings.missionId ?? ''),
+    'Choose an unlocked city, or switch to quick play.',
+  );
+}
+
+export function applyAction(
+  room: Room,
+  seat: Seat,
+  action: GameAction,
+  revision: number,
+  campaign: Campaign | null = null,
+): Room {
   requireRule(room.revision === revision, 'The board changed. Review it and try again.');
   requireRule(room.players[seat], 'Your seat is not available.');
   requireRule(action && typeof action === 'object', 'That action was not recognized.');
@@ -214,12 +238,35 @@ export function applyAction(room: Room, seat: Seat, action: GameAction, revision
       requireRule(next.phase === 'lobby', 'Mission settings can only change before starting.');
       requireRule(seat === 0, 'The room creator chooses the mission.');
       next.settings = validateSettings(action.settings);
+      checkCampaignMission(next, campaign);
+      break;
+    }
+    case 'campaign': {
+      requireRule(next.phase === 'lobby', 'Campaigns can only change before starting.');
+      requireRule(seat === 0, 'The room creator chooses the campaign.');
+      requireRule(
+        ['create', 'join', 'leave'].includes(action.operation),
+        'Choose a campaign action.',
+      );
+      if (action.operation === 'leave') {
+        delete next.campaignCode;
+        next.settings = { ...PRESETS.standard };
+      } else {
+        requireRule(campaign, 'Campaign not found. Check your saved campaign code.');
+        next.campaignCode = campaign.code;
+        const unlocked = unlockedMissions(campaign.completed);
+        const mission =
+          MISSIONS.find((city) => unlocked.has(city.id) && !campaign.completed.includes(city.id)) ??
+          MISSIONS[0];
+        next.settings = missionSettings(mission);
+      }
       break;
     }
     case 'start': {
       requireRule(next.phase === 'lobby', 'The mission has already started.');
       requireRule(seat === 0, 'The room creator starts the mission.');
       requireRule(next.players[1], 'Your partner needs to join first.');
+      checkCampaignMission(next, campaign);
       requireRule(
         action.firstGiver === 0 || action.firstGiver === 1,
         'Choose who gives the first clue.',
@@ -374,7 +421,12 @@ export function applyAction(room: Room, seat: Seat, action: GameAction, revision
   return next;
 }
 
-export function roomView(room: Room, seat: Seat, online: [boolean, boolean]): RoomView {
+export function roomView(
+  room: Room,
+  seat: Seat,
+  online: [boolean, boolean],
+  campaign: Campaign | null = null,
+): RoomView {
   const isFinished = finished(room);
   return {
     code: room.code,
@@ -384,6 +436,7 @@ export function roomView(room: Room, seat: Seat, online: [boolean, boolean]): Ro
       room.players[1] ? { name: room.players[1].name, online: online[1] } : null,
     ],
     settings: room.settings,
+    campaign,
     phase: room.phase,
     revision: room.revision,
     round: room.round,

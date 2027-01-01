@@ -51,6 +51,18 @@ if Playwright reports that Chromium is missing.
 - Both players must agree to a rematch. Finished games reveal both keys.
 - Standard (9 turns), Relaxed (11), Challenge (8 turns / 3 bystander tokens), and
   custom missions (1–11 turns, 0–T bystander tokens) are available.
+- **City mission** lets you practice a named mission with its official time and
+  bystander budgets. **Play a mission campaign** starts in Prague and unlocks
+  connected cities as you win. Sudden-death victories count; completed cities
+  can be replayed.
+- Save the **eight-character campaign code** to resume shared progress from
+  the lobby of any new room. It is separate from the six-character room code
+  and does not grant access to a private seat. Your last campaign code is
+  remembered locally when browser storage is available; completion records
+  are stored on the server.
+- The compact gameplay screen keeps both token budgets and the active clue
+  above the board. Turn actions are directly below; **Previous clues** opens
+  the log, and mission explanations/key legends are in a collapsed section.
 - The mission log preserves every clue and guess. Phone refreshes, disconnections,
   and server restarts preserve seats and progress.
 
@@ -60,6 +72,9 @@ The authoritative engine follows the
 [current CGE English rules](https://filemanager.czechgames.com/storage/files/codenames-duet/rules/codenames-duet-rules-en.pdf)
 and the
 [2017 CGE rules for custom mission tokens](https://filemanager.czechgames.com/storage/files/codenames-duet-2017/rules/codenames-duet-rules-en.pdf).
+The 26 city budgets and connections follow the
+[official printable mission pad](https://filemanager.czechgames.com/storage/files/codenames-duet-2017/other-downloads/maps/codenames-duet-maps-print-en.pdf).
+This uses Bangkok 7/7 as printed on the map, rather than Jakarta in some rules text.
 The original game and name belong to their respective owners. This is an unofficial
 family adaptation, not affiliated with Czech Games Edition.
 
@@ -81,8 +96,8 @@ sent cannot be edited, and guesses cannot be undone.
 Winning score: `3 × unused tokens + safely spent tokens − sudden-death penalty`.
 The winning normal turn costs a token, counted as a safe end for scoring. The
 same formula is used for custom missions; compare only like missions. If both
-players permanently pass, the app enters sudden death. The printed campaign map
-is not reproduced; custom missions support its turn/bystander combinations.
+players permanently pass, the app enters sudden death. The printed map artwork
+is not reproduced; cities and connections are presented as an accessible list.
 
 ## Architecture and privacy
 
@@ -102,6 +117,13 @@ or third-party browser request: fonts and graphics are served locally. Unexpecte
 server errors can be sent to the game library's internal logging service; private
 keys, clues, player names, and reconnect tokens are never included. Room codes
 are invitations, not accounts; share them privately.
+
+Campaign records live in a separate SQLite table and do not expire when their
+rooms do. Each record contains only its code and completed city IDs, not names,
+keys, or seat credentials. A winning room and its campaign completion are saved
+in one transaction. Repeated saves and victories from other rooms merge without
+duplicating or overwriting completed cities. Knowing the campaign code allows
+resuming its shared progression, not entering an occupied room.
 
 The deployment is intentionally **single instance**. Do not scale out with this
 SQLite/presence design. Scaling would require shared durable state, transactional

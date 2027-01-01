@@ -2231,6 +2231,224 @@ svg {
   font-size: 12px;
 }
 
+.playing .app-header {
+  min-height: 52px;
+}
+.campaign-setup,
+.campaign-card,
+.city-missions {
+  margin: 16px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.campaign-setup summary,
+.campaign-progress summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.campaign-setup form,
+.city-missions {
+  display: grid;
+  gap: 8px;
+}
+.campaign-setup form {
+  margin-top: 16px;
+}
+.campaign-setup > p {
+  margin-bottom: 12px;
+}
+.campaign-card {
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: #edf1e3;
+  border-radius: 8px;
+}
+.campaign-card h3 {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.campaign-card label {
+  font-size: 12px;
+}
+.campaign-code-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.campaign-code-row input {
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+.campaign-progress ul {
+  padding: 0;
+  list-style: none;
+}
+.campaign-progress li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.campaign-progress li > span:last-child,
+.campaign-progress small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.playing .brand-caption {
+  display: none;
+}
+.playing .brand-icon {
+  width: 30px;
+  height: 32px;
+}
+.playing .brand-name {
+  font-size: 26px;
+}
+.playing .header-actions .icon-button {
+  min-width: 44px;
+}
+.playing .game-layout {
+  padding-top: 6px;
+}
+.mission-status.compact-status {
+  gap: 8px;
+}
+.mission-status.compact-status > div {
+  flex: 1;
+  min-width: 0;
+}
+.mission-status.compact-status > div > svg {
+  display: none;
+}
+.mission-status.compact-status strong {
+  font-size: 18px;
+}
+.mission-status.compact-status strong small {
+  font-size: 12px;
+}
+.mission-status.compact-status > div > span > span {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0;
+}
+.turn-banner.compact-turn {
+  padding: 6px 10px;
+  margin: 5px 0;
+  gap: 0;
+}
+.compact-turn .turn-symbol {
+  display: none;
+}
+.turn-banner.compact-turn .eyebrow {
+  font-size: 9px;
+  line-height: 1.2;
+  margin: 0 0 3px;
+  letter-spacing: 0.6px;
+}
+.turn-banner.compact-turn h1 {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.inline-clue.current-clue {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.inline-clue strong {
+  font-size: 19px;
+  line-height: 1.2;
+}
+.inline-clue .clue-count {
+  min-width: 25px;
+  height: 25px;
+  font-size: 15px;
+}
+.budget-warning {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #855027;
+  margin: 6px 0;
+}
+.playing .board-toolbar {
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.playing .board-tabs {
+  flex: 1;
+  padding: 2px;
+}
+.playing .board-tabs button {
+  min-height: 40px;
+  padding: 7px 9px;
+}
+.key-summary {
+  font-size: 11px;
+  line-height: 1.5;
+  margin-bottom: 4px;
+  color: #536344;
+}
+.key-summary p,
+.key-summary label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.key-summary select {
+  max-width: 70%;
+}
+.playing .action-panel {
+  margin-top: 6px;
+  padding: 6px;
+}
+.playing .guess-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.playing .action-panel > .muted {
+  margin: 0;
+}
+.game-details {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.game-details summary {
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.game-details p {
+  margin-bottom: 10px;
+}
+.game-details .key-legend {
+  margin: 12px 0;
+  font-size: 12px;
+}
+@media (max-width: 759px) {
+  .playing .word-card > strong {
+    font-size: 11.5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    letter-spacing: -0.25px;
+  }
+  .playing .word-card > strong.long-word {
+    font-size: 10.5px;
+  }
+  .playing .large-words .word-card > strong {
+    font-size: 14px;
+  }
+  .playing .large-words .word-card > strong.long-word {
+    font-size: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

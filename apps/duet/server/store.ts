@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Room } from './game.js';
+import type { Campaign } from '../shared/types.js';
 
 const ROOM_LIFETIME = 30 * 24 * 60 * 60 * 1000;
 
@@ -19,6 +20,10 @@ export class RoomStore {
         updated_at INTEGER NOT NULL,
         state TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS campaigns (
+        code TEXT PRIMARY KEY,
+        state TEXT NOT NULL
+      );
     `);
     this.prune();
   }
@@ -29,12 +34,42 @@ export class RoomStore {
     return JSON.parse(String(row.state)) as Room;
   }
 
-  save(room: Room) {
-    this.db
-      .prepare(
-        'INSERT INTO rooms (code, updated_at, state) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET updated_at = excluded.updated_at, state = excluded.state',
-      )
-      .run(room.code, room.updatedAt, JSON.stringify(room));
+  getCampaign(code: string): Campaign | null {
+    const row = this.db.prepare('SELECT state FROM campaigns WHERE code = ?').get(code);
+    return row ? (JSON.parse(String(row.state)) as Campaign) : null;
+  }
+
+  campaignCount(): number {
+    return Number(this.db.prepare('SELECT COUNT(*) AS count FROM campaigns').get()!.count);
+  }
+
+  save(room: Room, newCampaign?: Campaign) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      if (newCampaign) {
+        this.db
+          .prepare('INSERT INTO campaigns (code, state) VALUES (?, ?)')
+          .run(newCampaign.code, JSON.stringify(newCampaign));
+      }
+      if (room.phase === 'won' && room.campaignCode && room.settings.missionId) {
+        const campaign = this.getCampaign(room.campaignCode);
+        if (campaign && !campaign.completed.includes(room.settings.missionId)) {
+          campaign.completed.push(room.settings.missionId);
+          this.db
+            .prepare('UPDATE campaigns SET state = ? WHERE code = ?')
+            .run(JSON.stringify(campaign), campaign.code);
+        }
+      }
+      this.db
+        .prepare(
+          'INSERT INTO rooms (code, updated_at, state) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET updated_at = excluded.updated_at, state = excluded.state',
+        )
+        .run(room.code, room.updatedAt, JSON.stringify(room));
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   count(): number {

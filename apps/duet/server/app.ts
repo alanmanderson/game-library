@@ -7,7 +7,13 @@ import { Server, type Socket } from 'socket.io';
 import { applyAction, createRoom, roomView, RuleError, type Room } from './game.js';
 import { RoomStore } from './store.js';
 import { createErrorLogger } from './logservice.js';
-import type { ClientToServerEvents, ServerToClientEvents, Seat, Reply } from '../shared/types.js';
+import type {
+  Campaign,
+  ClientToServerEvents,
+  ServerToClientEvents,
+  Seat,
+  Reply,
+} from '../shared/types.js';
 
 type Binding = { code?: string; seat?: Seat };
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, Binding>;
@@ -111,9 +117,18 @@ export async function createApplication(
     const seats = presence.get(room.code);
     if (!seats) return;
     for (const seat of [0, 1] as const) {
-      const view = roomView(room, seat, online(room.code));
-      for (const id of seats[seat]) io.sockets.sockets.get(id)?.emit('state', view);
+      const state = view(room, seat);
+      for (const id of seats[seat]) io.sockets.sockets.get(id)?.emit('state', state);
     }
+  }
+
+  function view(room: Room, seat: Seat) {
+    return roomView(
+      room,
+      seat,
+      online(room.code),
+      room.campaignCode ? store.getCampaign(room.campaignCode) : null,
+    );
   }
 
   function unbind(socket: GameSocket) {
@@ -172,7 +187,7 @@ export async function createApplication(
         const room = createRoom(code, name, hash(token));
         store.save(room);
         bind(socket, room, 0);
-        return { credentials: { code, token }, state: roomView(room, 0, online(code)) };
+        return { credentials: { code, token }, state: view(room, 0) };
       }),
     );
     socket.on('join', (input, callback) =>
@@ -194,7 +209,7 @@ export async function createApplication(
         room.revision++;
         store.save(room);
         bind(socket, room, 1);
-        return { credentials: { code, token }, state: roomView(room, 1, online(code)) };
+        return { credentials: { code, token }, state: view(room, 1) };
       }),
     );
     socket.on('resume', (input, callback) =>
@@ -215,7 +230,7 @@ export async function createApplication(
         room.updatedAt = Date.now();
         store.save(room);
         bind(socket, room, seat);
-        return roomView(room, seat, online(code));
+        return view(room, seat);
       }),
     );
     socket.on('action', (input, callback) =>
@@ -227,8 +242,31 @@ export async function createApplication(
         }
         const room = store.get(code);
         if (!room) throw new SessionError('This room expired. Start a new mission.');
-        const next = applyAction(room, seat, input?.action, input?.revision);
-        store.save(next);
+        const action = input?.action;
+        let campaign = room.campaignCode ? store.getCampaign(room.campaignCode) : null;
+        let newCampaign: Campaign | undefined;
+        if (action?.type === 'campaign' && action.operation === 'create') {
+          if (store.campaignCount() >= 2_000) {
+            throw new RuleError('All campaign slots are busy. Continue an existing campaign.');
+          }
+          let campaignCode: string;
+          do {
+            campaignCode = Array.from(
+              { length: 8 },
+              () => alphabet[randomInt(alphabet.length)],
+            ).join('');
+          } while (store.getCampaign(campaignCode));
+          campaign = newCampaign = { code: campaignCode, completed: [] };
+        } else if (action?.type === 'campaign' && action.operation === 'join') {
+          const campaignCode =
+            typeof action.code === 'string' ? action.code.trim().toUpperCase() : '';
+          if (!/^[A-HJ-NP-Z2-9]{8}$/.test(campaignCode)) {
+            throw new RuleError('Enter an eight-character campaign code.');
+          }
+          campaign = store.getCampaign(campaignCode);
+        }
+        const next = applyAction(room, seat, action, input?.revision, campaign);
+        store.save(next, newCampaign);
         publish(next);
         return undefined;
       }),

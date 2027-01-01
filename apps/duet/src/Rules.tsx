@@ -59,6 +59,25 @@ export function Rules() {
         all remaining clues automatically.
       </p>
       <details>
+        <summary>City missions and campaigns</summary>
+        <p>
+          Each city has a time-token budget and a bystander-token budget. Cairo 9/5, for example,
+          starts with nine time tokens, five of them bystander tokens. The counters above the board
+          always show what remains. Bystanders are not a hard mistake limit: after those tokens run
+          out, a bystander costs two time tokens. With only one left, that mistake loses.
+        </p>
+        <p>
+          Practice any city using City mission, or start a campaign in Prague. Winning a city
+          unlocks its connected cities; a sudden-death win counts too. Completed cities can be
+          replayed. Both players still agree before returning to the lobby for the next mission.
+        </p>
+        <p>
+          Save the eight-character campaign code. It restores shared progress in any new room, even
+          on a new browser. It is separate from the six-character room code and does not restore a
+          private seat. Campaign progress is saved on the server without a login.
+        </p>
+      </details>
+      <details>
         <summary>Custom missions & advanced play</summary>
         <p>
           Standard has nine timer tokens. Relaxed has eleven. Custom missions set total turns and
@@ -96,6 +115,14 @@ export function Rules() {
         rel="noreferrer"
       >
         Official Codenames Duet rules ↗
+      </a>
+      <a
+        className="text-link"
+        href="https://filemanager.czechgames.com/storage/files/codenames-duet-2017/rules/codenames-duet-rules-en.pdf"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Original mission-map rules ↗
       </a>
       <p className="fine-print">
         An unofficial family adaptation. Original interface and word selection; not affiliated with
