@@ -244,7 +244,11 @@ jobs:
           ssh -i ~/.ssh/deploy_key \
             ${{ env.VM_USER }}@${{ env.VM_HOST }} \
             "cd /opt/gamelibrary/infra && \
-             docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile"
+             docker compose exec -T caddy sh -c 'cat > /tmp/Caddyfile.next' < Caddyfile && \
+             docker compose exec -T caddy caddy validate --config /tmp/Caddyfile.next --adapter caddyfile && \
+             docker compose exec -T caddy sh -c 'cat /tmp/Caddyfile.next > /etc/caddy/Caddyfile' && \
+             docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile && \
+             docker compose exec -T caddy rm /tmp/Caddyfile.next"
 
       - name: Verify containers are running
         run: |

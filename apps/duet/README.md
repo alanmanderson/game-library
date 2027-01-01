@@ -145,6 +145,9 @@ From the root repository's `infra/` directory on the VM:
 ```sh
 docker compose build duet
 docker compose up -d --no-deps duet
+docker compose exec -T caddy sh -c 'cat > /tmp/Caddyfile.next' < Caddyfile
+docker compose exec -T caddy caddy validate --config /tmp/Caddyfile.next --adapter caddyfile
+docker compose exec -T caddy sh -c 'cat /tmp/Caddyfile.next > /etc/caddy/Caddyfile'
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 

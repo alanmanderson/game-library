@@ -310,12 +310,16 @@ The `init-databases.sql` file only runs on first PostgreSQL initialization, so f
      "echo '<GAME>_DATABASE_URL=postgresql+asyncpg://postgres:<password>@postgres:5432/<game_name>' >> /opt/gamelibrary/infra/.env"
    ```
    (Use the same password as the other `*_DATABASE_URL` entries in `.env`.)
-3. **Restart Caddy** after the first deploy so it provisions the Let's Encrypt TLS certificate for the new subdomain:
+3. **Refresh Caddy's mounted configuration and reload** after the first deploy so it provisions TLS for the new subdomain without interrupting existing connections:
    ```bash
    ssh azureuser@backgammon.games.alanmanderson.com \
-     "cd /opt/gamelibrary/infra && docker compose restart caddy"
+     "cd /opt/gamelibrary/infra && \
+      docker compose exec -T caddy sh -c 'cat > /tmp/Caddyfile.next' < Caddyfile && \
+      docker compose exec -T caddy caddy validate --config /tmp/Caddyfile.next --adapter caddyfile && \
+      docker compose exec -T caddy sh -c 'cat /tmp/Caddyfile.next > /etc/caddy/Caddyfile' && \
+      docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile"
    ```
-   A `caddy reload` is not sufficient for a brand-new domain — Caddy needs a full restart to trigger certificate provisioning.
+   Archive extraction can replace the host file's inode while Docker's single-file bind mount still points at the old inode. Validate the new file, copy it through the existing mount, then reload. The deploy workflow does this automatically.
 ### Internal port conventions
 
 Docker networking isolates containers, so port collisions between games are not possible. By convention:
