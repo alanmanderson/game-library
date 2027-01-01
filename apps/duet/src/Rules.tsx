@@ -1,0 +1,100 @@
+import { EyeOff, Fingerprint, Skull, UserRound } from 'lucide-react';
+
+export function Rules() {
+  return (
+    <div className="rules">
+      <p className="lead">Two operatives. Fifteen agents. One shared mission.</p>
+      <p>
+        You each have a different secret key to the same 25 words. Give clues to help your partner
+        find the green agents on <strong>your</strong> key. Their key tells them which words you
+        need to find. Find all 15 agents together to win.
+      </p>
+      <div className="rule-roles">
+        <span>
+          <Fingerprint /> Agent: keep going
+        </span>
+        <span>
+          <UserRound /> Bystander: turn ends
+        </span>
+        <span>
+          <Skull /> Assassin: both lose
+        </span>
+      </div>
+      <h3>1. Give a clue</h3>
+      <p>
+        Look at My secret key. Send one word and a number: <strong>Orbit · 2</strong> might point to
+        MOON and SATELLITE. Clues must be about meaning, not spelling or position. Do not use an
+        uncovered board word, its forms, or a meaningful part of it.
+      </p>
+      <h3>2. Make contact</h3>
+      <p>
+        Your partner taps a word, then confirms. Make at least one guess. After a green agent, keep
+        guessing or end the turn. <strong>There is no guess limit</strong>, even beyond the clue
+        number. Old clues still count. A clue of zero means “avoid these,” but still requires a
+        guess.
+      </p>
+      <h3>3. Switch roles</h3>
+      <p>
+        Ending a turn spends one timer token. A bystander also ends the turn and uses a token. Its
+        mark applies only to the person who guessed it; the other player can still guess that word.
+        A found agent is safe for both of you, regardless of the other key.
+      </p>
+      <h3>When time runs out</h3>
+      <p>
+        Sudden death is one final chance. No new clues. Either player can guess, one word at a time.
+        Any bystander or assassin loses the game. Use the mission log to review earlier clues, and
+        only discuss who guesses next.
+      </p>
+      <h3>Keep your intelligence private</h3>
+      <p>
+        <EyeOff size={16} className="inline-icon" /> Only you can see your key. It has nine agents
+        and three assassins; three agents overlap with your partner’s key. Don’t share colors,
+        remaining counts, or extra hints. Once all agents on your key are found, your partner gives
+        all remaining clues automatically.
+      </p>
+      <details>
+        <summary>Custom missions & advanced play</summary>
+        <p>
+          Standard has nine timer tokens. Relaxed has eleven. Custom missions set total turns and
+          bystander tokens separately. End a turn using a safe token first. A bystander uses a
+          bystander token; when none remain, it costs <strong>two safe tokens</strong>. If only one
+          safe token remains, you lose.
+        </p>
+        <p>
+          Before giving a clue, you may permanently pass. Your partner then gives all remaining
+          clues. When neither player can give clues, sudden death starts, even with tokens left. If
+          both choose to pass, this app also starts sudden death.
+        </p>
+        <p>
+          The app checks one-word clues and exact board matches. You adjudicate word forms, compound
+          words, and meaning yourselves. Agree on any relaxed clue conventions before play.
+        </p>
+      </details>
+      <details>
+        <summary>Scoring & room privacy</summary>
+        <p>
+          A win earns three points per unused token, one per token used to safely end a turn, and
+          minus one for sudden death. The winning normal turn also spends a token, counted here as a
+          safe end. We use the same formula for custom missions; compare scores within a mission.
+        </p>
+        <p>
+          Only two seats can join a room. Your seat is saved on this browser, so use the same
+          browser to reconnect. Keep the room link private. Rooms expire after 30 days without
+          activity. Clearing browser storage loses your seat; a room code alone cannot reclaim it.
+        </p>
+      </details>
+      <a
+        className="text-link"
+        href="https://filemanager.czechgames.com/storage/files/codenames-duet/rules/codenames-duet-rules-en.pdf"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Official Codenames Duet rules ↗
+      </a>
+      <p className="fine-print">
+        An unofficial family adaptation. Original interface and word selection; not affiliated with
+        Czech Games Edition.
+      </p>
+    </div>
+  );
+}
