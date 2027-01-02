@@ -1,6 +1,6 @@
 # Game Library Monorepo
 
-Monorepo of 9 web-based multiplayer games deployed to a single VM via Docker Compose with subdomain-per-game routing under `*.games.alanmanderson.com`.
+Monorepo of 10 web-based multiplayer games deployed to a single VM via Docker Compose with subdomain-per-game routing under `*.games.alanmanderson.com`.
 
 ## Repository Layout
 
@@ -10,6 +10,7 @@ apps/
   backgammon/        React + FastAPI + PostgreSQL      (backgammon.games.alanmanderson.com)
   bughouse/          React + FastAPI + PostgreSQL      (bughouse.games.alanmanderson.com)
   dittle/            Node + Express + ws (in-memory)   (dittle.games.alanmanderson.com)
+  duet/              React + Express + Socket.IO + SQLite (duet.games.alanmanderson.com)
   forbidden-island/  React + Fastify (in-memory)       (fi.games.alanmanderson.com)
   lemonadestand/     React + .NET 8 + SQLite           (lemonade.games.alanmanderson.com)
   sneaky-sabotage/   React + FastAPI + PostgreSQL      (sabotage.games.alanmanderson.com)
@@ -36,6 +37,7 @@ Each game has its own CLAUDE.md with game-specific architecture, commands, and c
 | Flask | spades | Python 3.12, Flask, SQLAlchemy (sync) | Server-rendered | SQLite |
 | Express | telestrations | Node 20, Express, Socket.IO, zod | Vanilla TypeScript + Vite | None (in-memory) |
 | Express | dittle | Node 20, Express, ws | Vanilla JS (static, no build) | None (in-memory) |
+| Express | duet | Node 24, Express, Socket.IO | React + TypeScript + Vite | SQLite (persistent Docker volume) |
 
 ## Deployment Architecture
 
@@ -44,6 +46,7 @@ Internet → Caddy (ports 80/443, auto-HTTPS via Let's Encrypt)
              ├── pinochle.games.*    → ai-pinochle:8000
              ├── backgammon.games.*  → backgammon:8000
              ├── bughouse.games.*   → bughouse:8000
+             ├── duet.games.*       → duet:8080
              ├── fi.games.*         → forbidden-island:3000
              ├── lemonade.games.*   → lemonadestand:5000
              ├── spades.games.*     → spades:5000
@@ -307,12 +310,16 @@ The `init-databases.sql` file only runs on first PostgreSQL initialization, so f
      "echo '<GAME>_DATABASE_URL=postgresql+asyncpg://postgres:<password>@postgres:5432/<game_name>' >> /opt/gamelibrary/infra/.env"
    ```
    (Use the same password as the other `*_DATABASE_URL` entries in `.env`.)
-3. **Restart Caddy** after the first deploy so it provisions the Let's Encrypt TLS certificate for the new subdomain:
+3. **Refresh Caddy's mounted configuration and reload** after the first deploy so it provisions TLS for the new subdomain without interrupting existing connections:
    ```bash
    ssh azureuser@backgammon.games.alanmanderson.com \
-     "cd /opt/gamelibrary/infra && docker compose restart caddy"
+     "cd /opt/gamelibrary/infra && \
+      docker compose exec -T caddy sh -c 'cat > /tmp/Caddyfile.next' < Caddyfile && \
+      docker compose exec -T caddy caddy validate --config /tmp/Caddyfile.next --adapter caddyfile && \
+      docker compose exec -T caddy sh -c 'cat /tmp/Caddyfile.next > /etc/caddy/Caddyfile' && \
+      docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile"
    ```
-   A `caddy reload` is not sufficient for a brand-new domain — Caddy needs a full restart to trigger certificate provisioning.
+   Archive extraction can replace the host file's inode while Docker's single-file bind mount still points at the old inode. Validate the new file, copy it through the existing mount, then reload. The deploy workflow does this automatically.
 ### Internal port conventions
 
 Docker networking isolates containers, so port collisions between games are not possible. By convention:

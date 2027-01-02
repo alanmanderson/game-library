@@ -9,6 +9,7 @@ Monorepo for web-based multiplayer games, deployed to a single VM via Docker Com
 | [AI Pinochle](apps/ai-pinochle/) | React + FastAPI | PostgreSQL | pinochle.games.alanmanderson.com |
 | [Backgammon](apps/backgammon/) | React + FastAPI | PostgreSQL | backgammon.games.alanmanderson.com |
 | [Bughouse](apps/bughouse/) | React + FastAPI | PostgreSQL | bughouse.games.alanmanderson.com |
+| [Duet](apps/duet/) | React + Express + Socket.IO | SQLite | duet.games.alanmanderson.com |
 | [Forbidden Island](apps/forbidden-island/) | React + Fastify | In-memory | fi.games.alanmanderson.com |
 | [Lemonade Stand](apps/lemonadestand/) | React + .NET 8 | SQLite | lemonade.games.alanmanderson.com |
 | [Spades](apps/spades/) | Flask | SQLite | spades.games.alanmanderson.com |
@@ -24,6 +25,7 @@ VM
     ├── ai-pinochle        (game)                   internal only
     ├── backgammon         (game)                   internal only
     ├── bughouse           (game)                   internal only
+    ├── duet               (two-player word game)   internal only
     ├── forbidden-island   (game)                   internal only
     ├── lemonadestand      (game)                   internal only
     ├── spades             (game)                   internal only
@@ -69,6 +71,7 @@ game-library/
 │   ├── ai-pinochle/
 │   ├── backgammon/
 │   ├── bughouse/
+│   ├── duet/
 │   ├── forbidden-island/
 │   ├── lemonadestand/
 │   ├── spades/

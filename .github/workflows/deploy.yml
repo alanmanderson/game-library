@@ -36,6 +36,7 @@ jobs:
       spades: ${{ steps.changes.outputs.spades }}
       telestrations: ${{ steps.changes.outputs.telestrations }}
       dittle: ${{ steps.changes.outputs.dittle }}
+      duet: ${{ steps.changes.outputs.duet }}
       sneaky-sabotage: ${{ steps.changes.outputs.sneaky-sabotage }}
       landing: ${{ steps.changes.outputs.landing }}
       infra-compose: ${{ steps.changes.outputs.infra-compose }}
@@ -63,6 +64,8 @@ jobs:
               - 'apps/telestrations/**'
             dittle:
               - 'apps/dittle/**'
+            duet:
+              - 'apps/duet/**'
             sneaky-sabotage:
               - 'apps/sneaky-sabotage/**'
             landing:
@@ -91,8 +94,25 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  test-duet:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.duet == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/duet
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/duet/package-lock.json
+      - run: npm ci
+      - run: npm run check && npm run format:check && npm test && npm run build
+
   deploy:
-    needs: [detect-changes, test-landing]
+    needs: [detect-changes, test-landing, test-duet]
     runs-on: ubuntu-latest
     if: >-
       always() &&
@@ -107,6 +127,7 @@ jobs:
       needs.detect-changes.outputs.spades == 'true' ||
       needs.detect-changes.outputs.telestrations == 'true' ||
       needs.detect-changes.outputs.dittle == 'true' ||
+      needs.detect-changes.outputs.duet == 'true' ||
       needs.detect-changes.outputs.sneaky-sabotage == 'true' ||
       needs.detect-changes.outputs.landing == 'true' ||
       needs.detect-changes.outputs.infra-compose == 'true' ||
@@ -151,7 +172,7 @@ jobs:
       - name: Determine which services to rebuild
         id: services
         run: |
-          ALL_SERVICES="ai-pinochle gnubg backgammon bughouse forbidden-island lemonadestand spades telestrations sneaky-sabotage dittle"
+          ALL_SERVICES="ai-pinochle gnubg backgammon bughouse forbidden-island lemonadestand spades telestrations sneaky-sabotage dittle duet"
 
           # Manual trigger: use the input directly
           if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
@@ -177,6 +198,7 @@ jobs:
           [ "${{ needs.detect-changes.outputs.spades }}" == "true" ] && SERVICES="$SERVICES spades"
           [ "${{ needs.detect-changes.outputs.telestrations }}" == "true" ] && SERVICES="$SERVICES telestrations"
           [ "${{ needs.detect-changes.outputs.dittle }}" == "true" ] && SERVICES="$SERVICES dittle"
+          [ "${{ needs.detect-changes.outputs.duet }}" == "true" ] && SERVICES="$SERVICES duet"
           [ "${{ needs.detect-changes.outputs.sneaky-sabotage }}" == "true" ] && SERVICES="$SERVICES sneaky-sabotage"
 
           # 2) docker-compose.yml changed — parse the diff to find affected services
@@ -184,7 +206,7 @@ jobs:
           if [ "${{ needs.detect-changes.outputs.infra-compose }}" == "true" ]; then
             DIFF=$(git diff HEAD~1 HEAD -- infra/docker-compose.yml)
             COMPOSE_SERVICES=""
-            for svc in ai-pinochle gnubg backgammon bughouse forbidden-island lemonadestand spades telestrations sneaky-sabotage dittle caddy postgres; do
+            for svc in ai-pinochle gnubg backgammon bughouse forbidden-island lemonadestand spades telestrations sneaky-sabotage dittle duet caddy postgres; do
               # Only match actual change lines (+ or -), not diff context
               if echo "$DIFF" | grep -qE "^[+-].*${svc}"; then
                 COMPOSE_SERVICES="$COMPOSE_SERVICES $svc"
@@ -222,7 +244,11 @@ jobs:
           ssh -i ~/.ssh/deploy_key \
             ${{ env.VM_USER }}@${{ env.VM_HOST }} \
             "cd /opt/gamelibrary/infra && \
-             docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile"
+             docker compose exec -T caddy sh -c 'cat > /tmp/Caddyfile.next' < Caddyfile && \
+             docker compose exec -T caddy caddy validate --config /tmp/Caddyfile.next --adapter caddyfile && \
+             docker compose exec -T caddy sh -c 'cat /tmp/Caddyfile.next > /etc/caddy/Caddyfile' && \
+             docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile && \
+             docker compose exec -T caddy rm /tmp/Caddyfile.next"
 
       - name: Verify containers are running
         run: |

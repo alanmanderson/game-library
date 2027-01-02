@@ -26,9 +26,9 @@ describe("landing page", () => {
     expect(h1!.textContent).toBe("Game Library");
   });
 
-  it("renders exactly 9 game cards", () => {
+  it("renders exactly 10 game cards", () => {
     const cards = doc.querySelectorAll(".card");
-    expect(cards.length).toBe(9);
+    expect(cards.length).toBe(10);
   });
 
   describe("game tiles", () => {
@@ -41,6 +41,7 @@ describe("landing page", () => {
       { name: "Lemonade Stand", url: "https://lemonade.games.alanmanderson.com", players: "1 player", duration: "30 min", hasBot: false },
       { name: "Sneaky Sabotage", url: "https://sabotage.games.alanmanderson.com", players: "3 \u2013 8 players", duration: "30 min", hasBot: false },
       { name: "Dittle", url: "https://dittle.games.alanmanderson.com", players: "2 players", duration: "10 min", hasBot: true },
+      { name: "Duet", url: "https://duet.games.alanmanderson.com", players: "2 players", duration: "15 \u2013 30 min", hasBot: false },
       { name: "Spades", url: "#", players: "4 players", duration: "30 min", hasBot: false },
     ];
 
@@ -99,7 +100,7 @@ describe("landing page", () => {
 
   it("every card has an icon area with a gradient background", () => {
     const icons = doc.querySelectorAll(".card-icon");
-    expect(icons.length).toBe(9);
+    expect(icons.length).toBe(10);
     icons.forEach((icon) => {
       const style = (icon as HTMLElement).getAttribute("style");
       expect(style).toContain("linear-gradient");
